@@ -4,7 +4,7 @@
 // Node 22, standard library only. No network, no secrets, no input files:
 // the line is embedded below so the output is byte-identical on every run.
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const LINE =
@@ -24,6 +24,28 @@ if (LINE.includes("\n") || LINE.includes("\r")) {
 }
 
 const outDir = process.env.MAKEFUN_OUTPUT_DIR || "/output";
-mkdirSync(outDir, { recursive: true });
-writeFileSync(join(outDir, "entry.txt"), LINE, "utf8");
-console.log(`wrote ${chars.length} characters to ${join(outDir, "entry.txt")}`);
+const outFile = join(outDir, "entry.txt");
+try {
+  mkdirSync(outDir, { recursive: true });
+} catch (err) {
+  throw new Error(
+    `cannot create output directory ${outDir}: ${(err as Error).message}`,
+  );
+}
+try {
+  writeFileSync(outFile, LINE, "utf8");
+} catch (err) {
+  throw new Error(
+    `cannot write ${outFile}: ${(err as Error).message}`,
+  );
+}
+
+// Read the file back and verify it is byte-identical to the embedded text:
+// a silent partial write or encoding slip must fail loudly, not ship.
+const written = readFileSync(outFile, "utf8");
+if (written !== LINE) {
+  throw new Error(
+    `written file ${outFile} does not match the embedded entry text byte-for-byte`,
+  );
+}
+console.log(`wrote ${chars.length} characters to ${outFile} (verified byte-identical)`);
